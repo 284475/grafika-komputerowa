@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import sys
+import math
 
 from glfw.GLFW import *
 
@@ -9,12 +10,17 @@ from OpenGL.GLU import *
 
 viewer = [0.0, 0.0, 10.0]
 
+wybrana = 0
+
 theta = 0.0
+phi = 0.0
 pix2angle = 1.0
 
 left_mouse_button_pressed = 0
 mouse_x_pos_old = 0
 delta_x = 0
+mouse_y_pos_old = 0
+delta_y = 0
 
 mat_ambient = [1.0, 1.0, 1.0, 1.0]
 mat_diffuse = [1.0, 1.0, 1.0, 1.0]
@@ -24,7 +30,12 @@ mat_shininess = 20.0
 light_ambient = [0.1, 0.1, 0.0, 1.0]
 light_diffuse = [0.8, 0.8, 0.0, 1.0]
 light_specular = [1.0, 1.0, 1.0, 1.0]
-light_position = [0.0, 0.0, 10.0, 1.0]
+light_position = [10.0, 0.0, 10.0, 1.0]
+
+light_ambient2 = [0.1, 0.1, 0.0, 1.0]
+light_diffuse2 = [0.7, 0.0, 0.5, 1.0]
+light_specular2 = [1.0, 1.0, 1.0, 1.0]
+light_position2 = [-10.0, 0.0, 10.0, 1.0]
 
 att_constant = 1.0
 att_linear = 0.05
@@ -46,13 +57,23 @@ def startup():
     glLightfv(GL_LIGHT0, GL_SPECULAR, light_specular)
     glLightfv(GL_LIGHT0, GL_POSITION, light_position)
 
+    glLightfv(GL_LIGHT1, GL_AMBIENT, light_ambient2)
+    glLightfv(GL_LIGHT1, GL_DIFFUSE, light_diffuse2)
+    glLightfv(GL_LIGHT1, GL_SPECULAR, light_specular2)
+    glLightfv(GL_LIGHT1, GL_POSITION, light_position2)
+
     glLightf(GL_LIGHT0, GL_CONSTANT_ATTENUATION, att_constant)
     glLightf(GL_LIGHT0, GL_LINEAR_ATTENUATION, att_linear)
     glLightf(GL_LIGHT0, GL_QUADRATIC_ATTENUATION, att_quadratic)
 
+    glLightf(GL_LIGHT1, GL_CONSTANT_ATTENUATION, att_constant)
+    glLightf(GL_LIGHT1, GL_LINEAR_ATTENUATION, att_linear)
+    glLightf(GL_LIGHT1, GL_QUADRATIC_ATTENUATION, att_quadratic)
+
     glShadeModel(GL_SMOOTH)
     glEnable(GL_LIGHTING)
     glEnable(GL_LIGHT0)
+    glEnable(GL_LIGHT1)
 
 
 def shutdown():
@@ -60,7 +81,7 @@ def shutdown():
 
 
 def render(time):
-    global theta
+    global theta, phi
 
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
     glLoadIdentity()
@@ -70,13 +91,26 @@ def render(time):
 
     if left_mouse_button_pressed:
         theta += delta_x * pix2angle
+        phi += delta_y * pix2angle
 
-    glRotatef(theta, 0.0, 1.0, 0.0)
+    xs = 5.0 * math.cos(math.radians(theta)) * math.cos(math.radians(phi))
+    ys = 5.0 * math.sin(math.radians(phi))
+    zs = 5.0 * math.sin(math.radians(theta)) * math.cos(math.radians(phi))
+
+    glLightfv(GL_LIGHT0, GL_POSITION, [xs, ys, zs, 1.0])
 
     quadric = gluNewQuadric()
     gluQuadricDrawStyle(quadric, GLU_FILL)
-    gluSphere(quadric, 3.0, 10, 10)
+    gluSphere(quadric, 3.0, 50, 50)
     gluDeleteQuadric(quadric)
+
+    glPushMatrix()
+    glTranslatef(xs, ys, zs)
+    quadric = gluNewQuadric()
+    gluQuadricDrawStyle(quadric, GLU_LINE)
+    gluSphere(quadric, 0.5, 6, 5)
+    gluDeleteQuadric(quadric)
+    glPopMatrix()
 
     glFlush()
 
@@ -100,16 +134,40 @@ def update_viewport(window, width, height):
 
 
 def keyboard_key_callback(window, key, scancode, action, mods):
+    global light_diffuse2, wybrana
     if key == GLFW_KEY_ESCAPE and action == GLFW_PRESS:
         glfwSetWindowShouldClose(window, GLFW_TRUE)
+    if key == GLFW_KEY_1 and action == GLFW_PRESS:
+        print("CZERWONYYYYY")
+        wybrana = 0
+    if key == GLFW_KEY_2 and action == GLFW_PRESS:
+        print("ZIELONYY")
+        wybrana = 1
+    if key == GLFW_KEY_3 and action == GLFW_PRESS:
+        print("NEBIESKIIIIIII")
+        wybrana = 2
+    if key == GLFW_KEY_UP and (action == GLFW_PRESS or action == GLFW_REPEAT):
+        light_diffuse2[wybrana] = min(1.0, light_diffuse2[wybrana] + 0.1)
+        print(round(light_diffuse2[wybrana], 1))
+        glLightfv(GL_LIGHT1, GL_DIFFUSE, light_diffuse2)
+
+    if key == GLFW_KEY_DOWN and (action == GLFW_PRESS or action == GLFW_REPEAT):
+        light_diffuse2[wybrana] = max(0.0, light_diffuse2[wybrana] - 0.1)
+        print(round(light_diffuse2[wybrana], 1))
+        glLightfv(GL_LIGHT1, GL_DIFFUSE, light_diffuse2)
 
 
 def mouse_motion_callback(window, x_pos, y_pos):
     global delta_x
     global mouse_x_pos_old
+    global delta_y
+    global mouse_y_pos_old
 
     delta_x = x_pos - mouse_x_pos_old
     mouse_x_pos_old = x_pos
+
+    delta_y = y_pos - mouse_y_pos_old
+    mouse_y_pos_old = y_pos
 
 
 def mouse_button_callback(window, button, action, mods):
