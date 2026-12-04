@@ -2,13 +2,18 @@
 import sys
 import math
 
+
 from glfw.GLFW import *
 
 from OpenGL.GL import *
 from OpenGL.GLU import *
 
+N = 20
+vertices = [[[0.0 for _ in range(3)] for _ in range(N)] for _ in range(N)]
 
-viewer = [0.0, 0.0, 10.0]
+normals = [[[0.0 for _ in range(3)] for _ in range(N)] for _ in range(N)]
+
+viewer = [0.0, 0.0, 20.0]
 
 wybrana = 0
 
@@ -41,10 +46,73 @@ att_constant = 1.0
 att_linear = 0.05
 att_quadratic = 0.001
 
+def generate_egg():
+    for i in range(N):
+        for j in range(N):
+            u = i / (N - 1)
+            v = j / (N - 1)
+
+            poly = -90 * u**5 + 225 * u**4 - 270 * u**3 + 180 * u**2 - 45 * u
+
+            vertices[i][j][0] = poly * math.cos(math.pi * v)
+            vertices[i][j][1] = 160 * u**4 - 320 * u**3 + 160 * u**2 - 5
+            vertices[i][j][2] = poly * math.sin(math.pi * v)
+
+            xu = (-450 * u**4 + 900 * u**3 - 810 * u**2 + 360 * u - 45) * math.cos(math.pi * v)
+            xv = math.pi * (90 * u**5 - 225 * u**4 + 270 * u**3 - 180 * u**2 + 45 * u) * math.sin(math.pi * v)
+            yu = 640 * u**3 - 960 * u**2 + 320 * u
+            yv = 0
+            zu = (-450 * u**4 + 900 * u**3 - 810 * u**2 + 360 * u - 45) * math.sin(math.pi * v)
+            zv = -math.pi * (90 * u**5 - 225 * u**4 + 270 * u**3 - 180 * u**2 + 45 * u) * math.cos(math.pi * v)
+
+            nx = yu*zv - zu*yv
+            ny = zu*xv - xu*zv
+            nz = xu*yv - yu*xv
+
+            dlugosc = math.sqrt(nx**2 + ny**2 + nz**2)
+
+            if not dlugosc == 0:
+                nx = nx / dlugosc
+                ny = ny / dlugosc
+                nz = nz / dlugosc
+            else:
+                nx = 0.0
+                ny = -1.0
+                nz = 0.0
+
+            if u > 0.5:
+                nx = -nx
+                ny = -ny
+                nz = -nz
+
+
+            normals[i][j] = [nx, ny, nz]
+
+
+
+def draw_egg_triangles():
+    glBegin(GL_TRIANGLES)
+    for i in range(N - 1):
+        for j in range(N - 1):
+            vertex(i, j)
+            vertex(i + 1, j)
+            vertex(i, j + 1)
+
+            vertex(i, j + 1)
+            vertex(i + 1, j)
+            vertex(i + 1, j + 1)
+    glEnd()
+
+def vertex(i, j):
+    glNormal3fv(normals[i][j])
+    glVertex3fv(vertices[i][j])
 
 def startup():
     update_viewport(None, 400, 400)
     glClearColor(0.0, 0.0, 0.0, 1.0)
+
+    generate_egg()
+
     glEnable(GL_DEPTH_TEST)
 
     glMaterialfv(GL_FRONT, GL_AMBIENT, mat_ambient)
@@ -93,15 +161,15 @@ def render(time):
         theta += delta_x * pix2angle
         phi += delta_y * pix2angle
 
-    xs = 5.0 * math.cos(math.radians(theta)) * math.cos(math.radians(phi))
-    ys = 5.0 * math.sin(math.radians(phi))
-    zs = 5.0 * math.sin(math.radians(theta)) * math.cos(math.radians(phi))
+    xs = 9.0 * math.cos(math.radians(theta)) * math.cos(math.radians(phi))
+    ys = 9.0 * math.sin(math.radians(phi))
+    zs = 9.0 * math.sin(math.radians(theta)) * math.cos(math.radians(phi))
 
     glLightfv(GL_LIGHT0, GL_POSITION, [xs, ys, zs, 1.0])
 
     quadric = gluNewQuadric()
     gluQuadricDrawStyle(quadric, GLU_FILL)
-    gluSphere(quadric, 3.0, 50, 50)
+    draw_egg_triangles()
     gluDeleteQuadric(quadric)
 
     glPushMatrix()
